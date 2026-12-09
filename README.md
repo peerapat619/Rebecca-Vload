@@ -1,0 +1,36 @@
+# Rebecca Vload — ดาวน์โหลด MP4 / MP3 จาก YouTube, Facebook, TikTok
+
+## วิธีใช้
+ดับเบิลคลิก `run.bat` (ครั้งแรกจะติดตั้งแพ็กเกจให้เอง) แล้วเปิด http://127.0.0.1:5000
+
+## สถาปัตยกรรม
+
+```
+Browser (static/index.html)
+   │  1. POST /api/info      → ตรวจลิงก์ + ดึงชื่อ/ปก/ความละเอียดที่มี
+   │  2. POST /api/download  → สร้างงาน (job_id) ทำงานใน background thread
+   │  3. GET  /api/jobs/:id  → poll ความคืบหน้าทุก 1 วินาที
+   │  4. GET  /api/files/:id → ดาวน์โหลดไฟล์ที่เสร็จแล้ว
+   ▼
+Flask (app.py)
+   ├─ ตรวจโดเมน: youtube.com, youtu.be, facebook.com, fb.watch, tiktok.com
+   ├─ yt-dlp      : ดึงข้อมูล + ดาวน์โหลด
+   ├─ ffmpeg      : รวมภาพ+เสียงเป็น MP4 / แปลงเป็น MP3 (จาก imageio-ffmpeg)
+   ├─ Semaphore   : จำกัดงานพร้อมกัน 3 งาน
+   └─ Cleanup     : ลบไฟล์ใน downloads/ ที่เก่ากว่า 1 ชั่วโมง
+```
+
+| โหมด | การเลือก format |
+|------|----------------|
+| MP4  | วิดีโอดีที่สุด ≤ ความละเอียดที่เลือก + เสียง m4a → รวมเป็น .mp4 |
+| MP3  | เสียงดีที่สุด → แปลงเป็น MP3 ตาม bitrate (128–320 kbps) |
+
+## ตั้งค่า
+- `PORT` — พอร์ต (ค่าเริ่มต้น 5000)
+- `FFMPEG_PATH` — ใช้ ffmpeg ของตัวเองแทนตัวที่มากับแพ็กเกจ
+- แก้ `FILE_TTL_SECONDS`, `MAX_CONCURRENT` ใน `app.py`
+
+## หมายเหตุ
+- ถ้าเว็บต้นทางเปลี่ยนระบบจนโหลดไม่ได้ ให้อัปเดต: `.venv\Scripts\python -m pip install -U yt-dlp`
+- วิดีโอ Facebook/TikTok ที่เป็นส่วนตัวหรือต้องล็อกอินจะโหลดไม่ได้
+- ใช้กับคอนเทนต์ที่คุณมีสิทธิ์ดาวน์โหลดเท่านั้น
